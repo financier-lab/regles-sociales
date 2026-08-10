@@ -1,0 +1,152 @@
+# Capital décès — règles 2026
+#
+# Le capital décès du régime général est un droit lié au STATUT D'ACTIF du
+# défunt, pas à la personne. C'est ce qui explique la règle qui surprend le
+# plus : les ayants droit d'un retraité ex-salarié n'y ont pas droit, sauf
+# décès survenu moins de douze mois après la fin de la dernière situation
+# ouvrant droit.
+#
+# Périmètre : régime général (salariés et assimilés) et régime des travailleurs
+# indépendants. Ne modélise pas : capital décès de la fonction publique (régime
+# distinct, versé par l'employeur public), régimes spéciaux, professions
+# libérales réglementées, ni l'ordre de dévolution entre bénéficiaires — qui
+# relève de règles de priorité et de délais, non d'un calcul.
+
+plafond annuel:
+  titre: Plafond annuel de la sécurité sociale
+  valeur: 48060 €
+  description: >-
+    Base de calcul des capitaux versés aux travailleurs indépendants.
+  références:
+    "Arrêté du 22 décembre 2025 (plafond de la sécurité sociale pour 2026)": https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000053143451
+
+défunt:
+  titre: Assuré décédé
+
+défunt . salarié ou assimilé:
+  question: >-
+    Le défunt était-il, dans les trois mois précédant le décès, salarié en
+    activité ou dans une situation assimilée ?
+  par défaut: oui
+  description: >-
+    Situations assimilées : chômage indemnisé par France Travail, arrêt maladie,
+    maternité ou accident du travail indemnisé, titulaire d'une pension
+    d'invalidité, titulaire d'une rente AT/MP pour une incapacité d'au moins
+    66,66 %.
+  références:
+    "Décès d'un proche : capital décès (ameli.fr)": https://www.ameli.fr/assure/remboursements/pensions-allocations-rentes/deces-proche-capital-deces
+
+défunt . fin d'activité depuis moins de 12 mois:
+  question: >-
+    Le décès est-il survenu moins de douze mois après la fin de la dernière
+    situation ouvrant droit ?
+  par défaut: non
+  description: >-
+    « Maintien de droits ». C'est la seule voie par laquelle les ayants droit
+    d'un ancien salarié désormais retraité peuvent percevoir le capital décès du
+    régime général.
+  références:
+    "Décès d'un proche : capital décès (ameli.fr)": https://www.ameli.fr/assure/remboursements/pensions-allocations-rentes/deces-proche-capital-deces
+
+défunt . indépendant en activité:
+  question: Le défunt était-il un travailleur indépendant en activité ?
+  par défaut: non
+
+défunt . indépendant retraité:
+  question: Le défunt était-il un travailleur indépendant retraité ?
+  par défaut: non
+
+défunt . trimestres validés:
+  question: Combien de trimestres le défunt avait-il validés ?
+  par défaut: 0
+  description: >-
+    Depuis l'évolution réglementaire d'avril 2026, le capital décès est accordé
+    aux ayants droit d'un indépendant retraité ayant validé au moins
+    80 trimestres, sans condition de délai après la retraite.
+
+foyer:
+  titre: Foyer du défunt
+
+foyer . enfants à charge:
+  question: Combien d'enfants à charge le défunt laisse-t-il ?
+  par défaut: 0
+
+# ─────────────────────────────── Montants ─────────────────────────────────────
+
+capital:
+  titre: Capital décès
+
+capital . forfait salarié:
+  titre: Capital décès forfaitaire du régime général
+  valeur: 4009 €
+  description: Montant en vigueur depuis le 1er avril 2026, revalorisé chaque année.
+  références:
+    "Décès d'un proche : capital décès (ameli.fr)": https://www.ameli.fr/assure/remboursements/pensions-allocations-rentes/deces-proche-capital-deces
+    "Code de la sécurité sociale, art. D. 361-1": https://www.ameli.fr/assure/remboursements/pensions-allocations-rentes/deces-proche-capital-deces
+
+capital . indépendant en activité:
+  titre: Capital décès d'un indépendant en activité
+  valeur: 20 % * plafond annuel
+  références:
+    "Décès d'un proche : capital décès (ameli.fr)": https://www.ameli.fr/assure/remboursements/pensions-allocations-rentes/deces-proche-capital-deces
+
+capital . indépendant retraité:
+  titre: Capital décès d'un indépendant retraité
+  valeur: 8 % * plafond annuel
+  références:
+    "Décès d'un proche : capital décès (ameli.fr)": https://www.ameli.fr/assure/remboursements/pensions-allocations-rentes/deces-proche-capital-deces
+
+capital . orphelin par enfant:
+  titre: Capital orphelin, par enfant à charge
+  valeur: 5 % * plafond annuel
+  références:
+    "Décès d'un proche : capital décès (ameli.fr)": https://www.ameli.fr/assure/remboursements/pensions-allocations-rentes/deces-proche-capital-deces
+
+# ─────────────────────────────── Droit ouvert ─────────────────────────────────
+
+capital . droit régime général:
+  titre: Droit au capital décès du régime général
+  description: >-
+    Ouvert si le défunt était en activité (ou assimilé) dans les trois mois, ou
+    si le décès survient dans les douze mois suivant la fin de cette situation.
+  une de ces conditions:
+    - défunt . salarié ou assimilé
+    - défunt . fin d'activité depuis moins de 12 mois
+
+capital . droit indépendant retraité:
+  titre: Droit au capital décès d'un indépendant retraité
+  toutes ces conditions:
+    - défunt . indépendant retraité
+    - défunt . trimestres validés >= 80
+
+capital . part orphelins:
+  titre: Capital orphelin total
+  description: >-
+    Complément versé aux enfants à charge, réservé au régime des travailleurs
+    indépendants.
+  applicable si:
+    une de ces conditions:
+      - défunt . indépendant en activité
+      - droit indépendant retraité
+  valeur: orphelin par enfant * foyer . enfants à charge
+
+capital . part principale:
+  titre: Capital décès principal
+  description: >-
+    Les statuts sont évalués dans l'ordre : un indépendant retraité remplissant
+    la condition de trimestres relève de son régime, sinon un indépendant en
+    activité, sinon le régime général.
+  variations:
+    - si: droit indépendant retraité
+      alors: indépendant retraité
+    - si: défunt . indépendant en activité
+      alors: indépendant en activité
+    - si: droit régime général
+      alors: forfait salarié
+    - sinon: 0 €
+
+capital . montant:
+  titre: Capital décès total
+  somme:
+    - part principale
+    - part orphelins

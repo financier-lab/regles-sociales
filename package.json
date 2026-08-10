@@ -1,0 +1,39 @@
+{
+  "name": "regles-sociales",
+  "version": "0.1.0",
+  "description": "Règles de retraite et de prévoyance françaises en publicodes — rachat de trimestres, pension de réversion, capital décès, plafond PER. Citées article par article.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/financier-lab/regles-sociales"
+  },
+  "keywords": [
+    "retraite",
+    "rachat de trimestres",
+    "réversion",
+    "capital décès",
+    "PER",
+    "publicodes",
+    "france",
+    "cnav"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "generer-bareme": "python3 scripts/generer-bareme-rachat.py",
+    "verifier-sources": "tsx scripts/verifier-sources.ts"
+  },
+  "dependencies": {
+    "publicodes": "^1.10.1",
+    "yaml": "^2.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "tsx": "^4.23.1",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.10"
+  }
+}

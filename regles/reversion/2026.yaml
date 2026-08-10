@@ -1,0 +1,206 @@
+# Pension de réversion — règles 2026
+#
+# Trois régimes portent le même nom et n'ont presque aucune règle commune. Le
+# seul soumis à condition de ressources est celui qui verse les pensions les
+# plus modestes ; les complémentaires et la fonction publique versent sans
+# condition de ressources. Ce fichier modélise les trois côte à côte, ce qui est
+# précisément ce que les simulateurs grand public ne font pas.
+#
+# Périmètre : conditions d'ouverture, taux, plafond de ressources et montant
+# minimum du régime général. Ne modélise pas : majoration de 10 % pour trois
+# enfants, majoration forfaitaire pour enfant à charge, partage entre
+# ex-conjoints au prorata de la durée des mariages, réversion des régimes
+# spéciaux et des professions libérales réglementées.
+
+défunt:
+  titre: Assuré décédé
+
+défunt . retraite de base:
+  question: Quel était le montant annuel de la retraite de base du défunt ?
+  par défaut: 12000 €/an
+  description: >-
+    Retraite de base du régime général effectivement perçue, ou à laquelle le
+    défunt aurait eu droit s'il n'était pas encore retraité.
+
+défunt . retraite complémentaire:
+  question: Quel était le montant annuel de sa retraite complémentaire Agirc-Arrco ?
+  par défaut: 0 €/an
+
+défunt . pension de fonctionnaire:
+  question: Quel était le montant annuel de sa pension civile ou militaire ?
+  par défaut: 0 €/an
+
+défunt . trimestres au régime général:
+  question: Combien de trimestres le défunt totalisait-il au régime général ?
+  par défaut: 160
+  description: >-
+    Détermine l'accès au montant minimum de réversion, ouvert à partir de
+    60 trimestres (15 ans).
+
+survivant:
+  titre: Conjoint survivant
+
+survivant . marié:
+  question: Le survivant était-il marié au défunt (ou l'a-t-il été) ?
+  par défaut: oui
+  description: >-
+    Le mariage est exigé par les trois régimes. Le PACS et le concubinage
+    n'ouvrent aucun droit à réversion — c'est la règle la plus mal connue du
+    dispositif.
+  références:
+    "Pension de réversion (service-public.fr, fiche F13104)": https://www.service-public.fr/particuliers/vosdroits/F13104
+
+survivant . âge:
+  question: Quel est l'âge du conjoint survivant ?
+  par défaut: 57
+
+survivant . ressources annuelles:
+  question: Quelles sont les ressources annuelles brutes du survivant ?
+  par défaut: 20000 €/an
+  description: >-
+    Ressources personnelles retenues pour la condition du régime général. Les
+    revenus du conjoint sont ajoutés lorsque le survivant vit en couple.
+
+survivant . vit en couple:
+  question: Le survivant vit-il en couple (remarié, pacsé ou en concubinage) ?
+  par défaut: non
+
+survivant . remarié:
+  question: Le survivant s'est-il remarié ?
+  par défaut: non
+
+# ─────────────────────────────── Régime général ───────────────────────────────
+
+régime général:
+  titre: Réversion du régime général (Cnav, MSA, indépendants)
+
+régime général . taux:
+  valeur: 54 %
+  références:
+    "Code de la sécurité sociale, art. D. 353-1": https://www.service-public.fr/particuliers/vosdroits/F13104
+
+régime général . âge minimum:
+  valeur: 55
+  description: Âge à partir duquel la réversion du régime général peut être demandée.
+  références:
+    "Pension de réversion (service-public.fr, fiche F13104)": https://www.service-public.fr/particuliers/vosdroits/F13104
+
+régime général . condition d'âge:
+  valeur: survivant . âge >= âge minimum
+
+régime général . plafond de ressources:
+  titre: Plafond de ressources applicable
+  description: >-
+    2 080 fois le SMIC horaire brut pour une personne seule, 1,6 fois ce montant
+    lorsque le survivant vit en couple.
+  variations:
+    - si: survivant . vit en couple
+      alors: 40002.56 €/an
+    - sinon: 25001.60 €/an
+  références:
+    "Code de la sécurité sociale, art. D. 353-1-1": https://www.service-public.fr/particuliers/vosdroits/F13104
+
+régime général . réversion théorique:
+  titre: Réversion avant condition de ressources
+  valeur: défunt . retraite de base * taux
+
+régime général . montant minimum:
+  titre: Montant minimum de réversion
+  description: >-
+    Plancher applicable lorsque le défunt totalisait au moins 60 trimestres au
+    régime général.
+  applicable si: défunt . trimestres au régime général >= 60
+  valeur: 4019.13 €/an
+  références:
+    "Pension de réversion (service-public.fr, fiche F13104)": https://www.service-public.fr/particuliers/vosdroits/F13104
+
+régime général . réversion avant ressources:
+  valeur: réversion théorique
+  plancher: montant minimum
+
+régime général . dépassement:
+  titre: Dépassement du plafond de ressources
+  description: >-
+    Part des ressources, réversion comprise, qui excède le plafond. Elle est
+    retranchée euro pour euro.
+  valeur: >-
+    survivant . ressources annuelles + réversion avant ressources
+    - plafond de ressources
+  plancher: 0 €/an
+
+régime général . éligible:
+  toutes ces conditions:
+    - survivant . marié
+    - condition d'âge
+
+régime général . montant:
+  titre: Réversion annuelle du régime général
+  applicable si: éligible
+  valeur: réversion avant ressources - dépassement
+  plancher: 0 €/an
+
+# ─────────────────────────────── Agirc-Arrco ──────────────────────────────────
+
+agirc-arrco:
+  titre: Réversion de la retraite complémentaire du privé
+
+agirc-arrco . taux:
+  valeur: 60 %
+  références:
+    "La pension de réversion (agirc-arrco.fr)": https://www.agirc-arrco.fr/particuliers/ma-retraite/demander-ma-retraite/la-pension-de-reversion/
+
+agirc-arrco . âge minimum:
+  valeur: 55
+  description: >-
+    Aucune condition d'âge si le survivant a au moins deux enfants à charge au
+    décès, ou s'il est invalide — cas non modélisés ici.
+
+agirc-arrco . éligible:
+  description: >-
+    Aucune condition de ressources. Le remariage supprime définitivement le
+    droit — à la différence du régime général, où il est sans effet.
+  toutes ces conditions:
+    - survivant . marié
+    - survivant . âge >= âge minimum
+    - survivant . remarié = non
+
+agirc-arrco . montant:
+  titre: Réversion annuelle Agirc-Arrco
+  applicable si: éligible
+  valeur: défunt . retraite complémentaire * taux
+
+# ─────────────────────────────── Fonction publique ────────────────────────────
+
+fonction publique:
+  titre: Réversion d'une pension civile ou militaire
+
+fonction publique . taux:
+  valeur: 50 %
+  références:
+    "La veuve, le veuf et les ex-conjoints (retraitesdeletat.gouv.fr)": https://retraitesdeletat.gouv.fr/deces/la-reversion-les-droits/la-veuve-le-veuf-et-les-ex-conjoints
+
+fonction publique . éligible:
+  description: >-
+    Ni condition d'âge, ni condition de ressources, mais une condition de durée
+    de mariage (4 ans, ou 2 ans avant la retraite, ou un enfant issu du mariage)
+    non modélisée ici. Le remariage suspend le droit.
+  toutes ces conditions:
+    - survivant . marié
+    - survivant . remarié = non
+
+fonction publique . montant:
+  titre: Réversion annuelle de la fonction publique
+  applicable si: éligible
+  valeur: défunt . pension de fonctionnaire * taux
+
+# ─────────────────────────────── Total ────────────────────────────────────────
+
+réversion totale:
+  titre: Réversion annuelle, tous régimes
+  description: >-
+    Un même survivant relève très souvent des deux premiers régimes à la fois :
+    une moitié de sa réversion est plafonnée par ses ressources, l'autre non.
+  somme:
+    - régime général . montant
+    - agirc-arrco . montant
+    - fonction publique . montant
